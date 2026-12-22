@@ -46,8 +46,7 @@ test('two devices: sign in on both and progress follows you', async ({ browser }
   await lcards.nth(2).getByRole('button', { name: 'I know it' }).click();
   await goTab(laptop, /Me/);
   const lsync = laptop.getByRole('region', { name: /Sync/ });
-  await lsync.getByLabel('Email').fill('me@example.com');
-  await lsync.getByRole('button', { name: 'Email me a link' }).click();
+  await lsync.getByRole('button', { name: 'Continue with Google' }).click(); // the stand-in signs in as me@example.com
   await expect(lsync.getByText('Signed in as me@example.com')).toBeVisible();
   await expect(lsync.getByRole('status')).toHaveText(/Synced/);
   expect(cloud.size).toBe(1);
@@ -55,7 +54,8 @@ test('two devices: sign in on both and progress follows you', async ({ browser }
   // Phone: brand new, signs in from the welcome screen and lands on Today with the same words
   await phone.goto('/');
   await phone.getByRole('button', { name: 'Sign in to bring your progress' }).click();
-  // the stand-in cloud signs in as soon as the email is "sent", so this checks the link path…
+  // the stand-in signs in as soon as the email is "sent" (as if the link was opened on this phone)
+  await phone.getByRole('button', { name: 'Use email instead' }).click();
   await phone.getByLabel('Email').fill('me@example.com');
   await phone.getByRole('button', { name: 'Email me a link' }).click();
   await expect(phone).toHaveURL(/\/$/);
@@ -77,7 +77,7 @@ test('two devices: sign in on both and progress follows you', async ({ browser }
   // Sign out keeps progress on the device
   await goTab(laptop, /Me/);
   await laptop.getByRole('button', { name: 'Sign out' }).click();
-  await expect(laptop.getByRole('button', { name: 'Email me a link' })).toBeVisible();
+  await expect(laptop.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   await goTab(laptop, /Today/);
   await expect(laptop.getByText(/words done today/)).toHaveText('4 of 6 words done today');
 
@@ -85,25 +85,3 @@ test('two devices: sign in on both and progress follows you', async ({ browser }
   await phoneCtx.close();
 });
 
-test('a device can sign in with the code from the email (when the link was opened somewhere else)', async ({ browser }, info) => {
-  test.skip(info.project.name !== 'phone');
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await cloudFor(ctx);
-  const page = await ctx.newPage();
-  // stop the stand-in from auto-signing in, so the code step is used
-  await page.addInitScript(() => { (window as unknown as { __fakeSyncNoAutoLink: boolean }).__fakeSyncNoAutoLink = true; });
-  await onboard(page);
-  await goTab(page, /Me/);
-  const s = page.getByRole('region', { name: /Sync/ });
-  await s.getByLabel('Email').fill('me@example.com');
-  await s.getByRole('button', { name: 'Email me a link' }).click();
-  await expect(s.getByRole('status')).toContainText('type the code from the email here');
-  await s.getByLabel('Code from the email').fill('111111');
-  await s.getByRole('button', { name: 'Sign in' }).click();
-  await expect(s.getByRole('alert')).toContainText('That code didn’t work');
-  await s.getByLabel('Code from the email').fill('123456');
-  await s.getByRole('button', { name: 'Sign in' }).click();
-  await expect(s.getByText('Signed in as me@example.com')).toBeVisible();
-  await expect(s.getByRole('status')).toHaveText(/Synced/);
-  await ctx.close();
-});

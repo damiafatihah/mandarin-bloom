@@ -15,9 +15,8 @@ type SyncContextValue = {
   error: string | null;
   lastSynced: number | null;
   sendLink: (email: string) => Promise<void>;
-  /** Returns false (with `codeError` set) when the code is wrong or expired. */
-  verifyCode: (code: string) => Promise<boolean>;
-  codeError: string | null;
+  signInWithGoogle: () => Promise<void>;
+  googleReady: boolean;
   cancelLink: () => void;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
@@ -42,7 +41,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [lastSynced, setLastSynced] = useState<number | null>(null);
   const [linkEmail, setLinkEmail] = useState('');
-  const [codeError, setCodeError] = useState<string | null>(null);
+  const [googleReady, setGoogleReady] = useState(false);
 
   const engine = useMemo(
     () => backend && createSyncEngine({
@@ -66,6 +65,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         if (!u) setStatus('signed-out');
       });
       setBackend(b);
+      void b.googleEnabled().then((ok) => alive && setGoogleReady(ok));
       try {
         const u = await b.init();
         if (!alive) return;
@@ -125,7 +125,17 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [user, syncNow]);
 
   const value = useMemo<SyncContextValue>(() => ({
-    status, user, linkEmail, error, lastSynced, syncNow,
+    status, user, linkEmail, error, lastSynced, syncNow, googleReady,
+    async signInWithGoogle() {
+      if (!backend) return;
+      setError(null);
+      try {
+        await backend.signInWithGoogle();
+      } catch (e) {
+        setError(messageOf(e));
+        setStatus('error');
+      }
+    },
     async sendLink(email) {
       if (!backend) return;
       setError(null);
@@ -134,22 +144,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         setLinkEmail(email);
         setStatus('link-sent');
       } catch (e) {
-        setError(messageOf(e));
+        const msg = messageOf(e);
+        setError(/rate limit/i.test(msg)
+          ? 'Too many sign-in emails this hour. Try again in about an hour, or use Continue with Google.'
+          : msg);
         setStatus('error');
       }
     },
-    async verifyCode(code) {
-      if (!backend) return false;
-      setCodeError(null);
-      try {
-        await backend.verifyCode(linkEmail, code);
-        return true;
-      } catch {
-        setCodeError('That code didn’t work. Check it, or send yourself a new email.');
-        return false;
-      }
-    },
-    codeError,
     cancelLink() {
       setLinkEmail('');
       setError(null);
@@ -162,14 +163,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setError(null);
       setStatus('signed-out');
     },
-  }), [status, user, linkEmail, error, lastSynced, syncNow, backend, codeError]);
+  }), [status, user, linkEmail, error, lastSynced, syncNow, backend, googleReady]);
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }
 
 const OFF: SyncContextValue = {
   status: 'off', user: null, linkEmail: '', error: null, lastSynced: null,
-  sendLink: async () => {}, verifyCode: async () => false, codeError: null, cancelLink: () => {}, signOut: async () => {}, syncNow: async () => {},
+  sendLink: async () => {}, signInWithGoogle: async () => {}, googleReady: false, cancelLink: () => {}, signOut: async () => {}, syncNow: async () => {},
 };
 
 /** Sync state for a page; outside a SyncProvider (e.g. a page tested on its own) sync is simply off. */

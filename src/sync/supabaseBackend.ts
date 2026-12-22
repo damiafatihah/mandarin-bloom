@@ -33,8 +33,19 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
       const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + '/' } });
       if (error) throw error;
     },
-    async verifyCode(email, code) {
-      const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
+    async googleEnabled() {
+      try {
+        const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: anonKey } });
+        return r.ok && (await r.json())?.external?.google === true;
+      } catch {
+        return false;
+      }
+    },
+    async signInWithGoogle() {
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + '/', queryParams: { prompt: 'select_account' } },
+      });
       if (error) throw error;
     },
     async signOut() {
@@ -53,5 +64,7 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
 }
 
 function friendlyLinkError(raw: string): string {
-  return /expired|invalid/i.test(raw) ? 'That sign-in link has expired or was already used. Send yourself a new one.' : raw;
+  if (/expired|invalid/i.test(raw)) return 'That sign-in link has expired or was already used. Send yourself a new one.';
+  if (/cancel|denied/i.test(raw)) return 'Sign-in was cancelled.';
+  return raw;
 }

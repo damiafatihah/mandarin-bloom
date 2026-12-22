@@ -20,16 +20,32 @@ it('shows nothing when sync is not set up', async () => {
   expect(container).toBeEmptyDOMElement();
 });
 
-it('signed out: email me a link, then says to check email', async () => {
+it('signed out: Continue with Google is the main way in', async () => {
+  const { backend, cloud } = memoryBackend();
+  setBackendForTests(backend);
+  mount();
+  await flush();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+  await flush();
+  await flush();
+  expect(backend.signInWithGoogle).toHaveBeenCalled();
+  expect(screen.getByText(/Signed in as/)).toHaveTextContent('Signed in as me@gmail.com');
+  expect(cloud.has('me@gmail.com')).toBe(true);
+});
+
+it('email is still there as a fallback: email me a link, open it on this device', async () => {
   const { backend } = memoryBackend();
   setBackendForTests(backend);
   mount();
   await flush();
+  expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Use email instead' }));
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' me@x.com ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Email me a link' }));
   await flush();
   expect(backend.sendLink).toHaveBeenCalledWith('me@x.com');
-  expect(screen.getByRole('status')).toHaveTextContent('Email sent to me@x.com. Open the link on this device, or type the code from the email here.');
+  expect(screen.getByRole('status')).toHaveTextContent('Email sent to me@x.com. Open the link in it on this device.');
+  expect(screen.queryByLabelText(/Code/)).not.toBeInTheDocument();
 });
 
 it('opening the link signs in and syncs: this device’s progress goes to the cloud', async () => {
@@ -79,39 +95,31 @@ it('Sign out keeps progress on this device', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   await flush();
   expect(backend.signOut).toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Email me a link' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).known).toEqual(['河']);
 });
 
-it('after asking for a link, the 6-digit code from the email signs this device in', async () => {
-  const { backend, cloud } = memoryBackend();
+
+it('too many emails in an hour gets a plain explanation and points to Google', async () => {
+  const { backend } = memoryBackend();
+  backend.sendLink.mockRejectedValueOnce(new Error('email rate limit exceeded'));
   setBackendForTests(backend);
   mount();
   await flush();
+  fireEvent.click(screen.getByRole('button', { name: 'Use email instead' }));
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'me@x.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Email me a link' }));
   await flush();
-  expect(screen.getByRole('status')).toHaveTextContent('Open the link on this device, or type the code from the email here');
-  fireEvent.change(screen.getByLabelText('Code from the email'), { target: { value: ' 123 456 ' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  await flush();
-  await flush();
-  expect(backend.verifyCode).toHaveBeenCalledWith('me@x.com', '123456');
-  expect(screen.getByText(/Signed in as/)).toHaveTextContent('Signed in as me@x.com');
-  expect(cloud.has('me@x.com')).toBe(true);
+  expect(screen.getByRole('alert')).toHaveTextContent('Too many sign-in emails this hour. Try again in about an hour, or use Continue with Google.');
 });
 
-it('a wrong or expired code says so and lets you try again', async () => {
+it('when Google sign-in isn’t switched on yet, the email form shows instead of a broken Google button', async () => {
   const { backend } = memoryBackend();
+  backend.googleEnabled.mockResolvedValue(false);
   setBackendForTests(backend);
   mount();
   await flush();
-  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'me@x.com' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Email me a link' }));
   await flush();
-  fireEvent.change(screen.getByLabelText('Code from the email'), { target: { value: '000000' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  await flush();
-  expect(screen.getByRole('alert')).toHaveTextContent('That code didn’t work. Check it, or send yourself a new email.');
-  expect(screen.getByLabelText('Code from the email')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Email')).toBeInTheDocument();
 });

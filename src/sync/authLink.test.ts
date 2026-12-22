@@ -13,3 +13,7 @@ it('ignores ordinary addresses', () => {
   expect(parseAuthHash('')).toBeNull();
   expect(parseAuthHash('#section-2')).toBeNull();
 });
+
+it('reads an error that comes back in the query string (e.g. Google sign-in cancelled)', () => {
+  expect(parseAuthHash('', '?error=access_denied&error_description=The+user+cancelled')).toEqual({ error: 'The user cancelled' });
+});
