@@ -41,7 +41,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [lastSynced, setLastSynced] = useState<number | null>(null);
   const [linkEmail, setLinkEmail] = useState('');
-  const [googleReady, setGoogleReady] = useState(false);
+  // null = not known yet / couldn't check. Only a clear "off" from Supabase hides the Google button.
+  const [googleOn, setGoogleOn] = useState<boolean | null>(null);
+  const googleReady = googleOn !== false;
 
   const engine = useMemo(
     () => backend && createSyncEngine({
@@ -65,7 +67,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         if (!u) setStatus('signed-out');
       });
       setBackend(b);
-      void b.googleEnabled().then((ok) => alive && setGoogleReady(ok));
+      void b.googleEnabled().then((on) => alive && setGoogleOn(on), () => {});
       try {
         const u = await b.init();
         if (!alive) return;

@@ -123,3 +123,22 @@ it('when Google sign-in isn’t switched on yet, the email form shows instead of
   expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument();
   expect(screen.getByLabelText('Email')).toBeInTheDocument();
 });
+
+it('if the Google check can’t be completed (slow or failed network), the Google button still shows', async () => {
+  const { backend } = memoryBackend();
+  backend.googleEnabled.mockResolvedValue(null);
+  setBackendForTests(backend);
+  mount();
+  await flush();
+  await flush();
+  expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+});
+
+it('the Google button is there straight away, before the check has answered', async () => {
+  const { backend } = memoryBackend();
+  backend.googleEnabled.mockImplementation(() => new Promise(() => {})); // never answers
+  setBackendForTests(backend);
+  mount();
+  await flush();
+  expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+});

@@ -8,8 +8,8 @@ export interface SyncBackend {
   init(): Promise<SyncUser | null>;
   /** Called whenever someone signs in or out (e.g. after opening the email link). */
   onSignIn(cb: (user: SyncUser | null) => void): () => void;
-  /** Whether Google sign-in is switched on for the project (the button is hidden until it is). */
-  googleEnabled(): Promise<boolean>;
+  /** Whether Google sign-in is switched on; null when that couldn't be checked (the button then still shows). */
+  googleEnabled(): Promise<boolean | null>;
   /** Leaves for Google's sign-in page; comes back to the app signed in. */
   signInWithGoogle(): Promise<void>;
   /** Fallback: emails a sign-in link, which signs in whichever browser opens it. */

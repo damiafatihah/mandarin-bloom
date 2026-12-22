@@ -8,6 +8,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // registered from src/main.tsx so a new version takes over (one refresh) instead of waiting for a second visit
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
         name: '学海 Xuéhǎi',
@@ -26,6 +28,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // a new version takes over straight away (the page then refreshes once; progress is saved after every tap)
+        skipWaiting: true,
+        clientsClaim: true,
         // App shell only. Word data and CJK font slices are cached at runtime as they are used.
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         navigateFallback: '/index.html',

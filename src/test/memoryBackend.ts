@@ -20,7 +20,7 @@ export function memoryBackend(cloud = new Map<string, AppState>(), signedIn: str
       user = { id: email, email };
       listeners.forEach((cb) => cb(user));
     },
-    googleEnabled: vi.fn(async () => true),
+    googleEnabled: vi.fn(async (): Promise<boolean | null> => true),
     /** Real Google sign-in leaves the page and comes back signed in; here it signs in straight away. */
     signInWithGoogle: vi.fn(async () => {
       backend.openLink('me@gmail.com');

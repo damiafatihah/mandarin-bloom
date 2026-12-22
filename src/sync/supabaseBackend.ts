@@ -36,9 +36,11 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
     async googleEnabled() {
       try {
         const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: anonKey } });
-        return r.ok && (await r.json())?.external?.google === true;
+        if (!r.ok) return null;
+        const google = (await r.json())?.external?.google;
+        return typeof google === 'boolean' ? google : null;
       } catch {
-        return false;
+        return null; // offline or a network hiccup: don't hide the button because of it
       }
     },
     async signInWithGoogle() {
